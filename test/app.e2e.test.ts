@@ -34,9 +34,20 @@ describe('Suki Doces API (integration)', () => {
     applyCors(app, 'http://localhost:3000');
     applyHttpConventions(app);
     await app.init();
+
+    // 👇 Limpa o banco de dados antes de começar
+    const dataSource = app.get(DataSource);
+    const entities = dataSource.entityMetadatas;
+    await dataSource.query('SET FOREIGN_KEY_CHECKS = 0;');
+    for (const entity of entities) {
+      await dataSource.query(`TRUNCATE TABLE \`${entity.tableName}\`;`);
+    }
+    await dataSource.query('SET FOREIGN_KEY_CHECKS = 1;');
   });
 
   afterAll(async () => {
+    // 👇 Dá um tempo para os eventos assíncronos (notificações) terminarem antes de fechar o banco
+    await new Promise((resolve) => setTimeout(resolve, 500));
     await app.close();
   });
 
@@ -45,9 +56,13 @@ describe('Suki Doces API (integration)', () => {
       const res = await request(server()).get('/health');
       expect(res.body.checks.database.status).toBe('up');
       expect(['up', 'down']).toContain(res.body.checks.memory.status);
-      const healthy = Object.values(res.body.checks).every(
-        (check: { status: string }) => check.status === 'up',
+      
+      // 👇 CORREÇÃO DO TYPESCRIPT AQUI
+      const checks = res.body.checks as Record<string, { status: string }>;
+      const healthy = Object.values(checks).every(
+        (check) => check.status === 'up',
       );
+      
       expect(res.status).toBe(healthy ? 200 : 503);
       expect(res.body.status).toBe(healthy ? 'ok' : 'error');
       expect(typeof res.body.uptimeSeconds).toBe('number');
@@ -57,9 +72,13 @@ describe('Suki Doces API (integration)', () => {
     it('GET /health/ready reflects probe status and /health/live answers 200 without the API prefix', async () => {
       const ready = await request(server()).get('/health/ready');
       expect(ready.body.checks.database.status).toBe('up');
-      const healthy = Object.values(ready.body.checks).every(
-        (check: { status: string }) => check.status === 'up',
+      
+      // 👇 CORREÇÃO DO TYPESCRIPT AQUI
+      const readyChecks = ready.body.checks as Record<string, { status: string }>;
+      const healthy = Object.values(readyChecks).every(
+        (check) => check.status === 'up',
       );
+      
       expect(ready.status).toBe(healthy ? 200 : 503);
       const live = await request(server()).get('/health/live');
       expect(live.status).toBe(200);
@@ -783,4 +802,4 @@ describe('health check when a dependency is down', () => {
     expect(report.status).toBe('error');
     expect(report.checks.database.status).toBe('down');
   });
-});
+})

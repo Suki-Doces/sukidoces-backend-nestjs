@@ -104,7 +104,16 @@ describe('Web <-> mobile sync (integration)', () => {
     applyHttpConventions(app);
     await app.init();
 
+    // 👇 ADICIONE ISSO: Limpa o banco de dados antes de começar
     const dataSource = app.get(DataSource);
+    const entities = dataSource.entityMetadatas;
+    await dataSource.query('SET FOREIGN_KEY_CHECKS = 0;');
+    for (const entity of entities) {
+      await dataSource.query(`TRUNCATE TABLE \`${entity.tableName}\`;`);
+    }
+    await dataSource.query('SET FOREIGN_KEY_CHECKS = 1;');
+    // 👆 FIM DA LIMPEZA
+
     const admins = dataSource.getRepository(AdminSchema);
     await admins.save(
       admins.create({
@@ -127,6 +136,8 @@ describe('Web <-> mobile sync (integration)', () => {
   });
 
   afterAll(async () => {
+    // 👇 ADICIONE ISSO: Dá um tempo para os eventos assíncronos terminarem antes de fechar o banco
+    await new Promise((resolve) => setTimeout(resolve, 500));
     await app.close();
   });
 
@@ -301,10 +312,13 @@ describe('Web <-> mobile sync (integration)', () => {
             n.mensagem.includes(`#${mobileOrderId}`),
           ),
       );
+      
       const notification = res.body.data.notifications.find((n: { mensagem: string }) =>
         n.mensagem.includes(`#${mobileOrderId}`),
       );
-      expect(notification.mensagem).toContain('(mobile app)');
+      
+      expect(notification).toBeDefined(); // 👈 Garante que não vai dar erro caso venha undefined
+      expect(notification?.mensagem).toContain('(mobile app)');
       expect(res.body.data.unreadCount).toBeGreaterThan(0);
     });
 

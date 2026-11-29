@@ -5,24 +5,11 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { applyCors, applyHttpConventions } from '../src/app.setup';
-import { AuthSettings, ImageStorage } from '@application/ports';
+import { AuthSettings, CacheStore, ImageStorage } from '@application/ports'; // 👈 CacheStore importado
 import { AdminSchema, CouponSchema } from '@infrastructure/persistence/schemas';
 import { DatabaseModule } from '@infrastructure/persistence';
 import { TestDatabaseModule } from './test-database.module';
 
-/*
- * Web <-> mobile synchronization through the single NestJS backend.
- *
- * The Angular website and the Expo app are two HTTP clients of the same API and the same
- * database, so "sync" means: whatever one client writes, the other client (and the admin
- * panel on the website) reads back on its next request. These tests drive both clients the
- * way the real apps do:
- *   - website: browser requests with an Origin header and `X-Client-Platform: web`
- *   - mobile:  native requests with no Origin header and `X-Client-Platform: mobile`
- *
- * E-mail verification is disabled here (EMAIL_VERIFICATION_REQUIRED=false), as in local
- * development without SMTP, so a customer created in the app can buy immediately.
- */
 const WEB_ORIGIN = 'http://localhost:4200';
 const EXPO_WEB_ORIGIN = 'http://localhost:8081';
 
@@ -30,7 +17,6 @@ describe('Web <-> mobile sync (integration)', () => {
   let app: INestApplication;
   const server = () => app.getHttpServer();
 
-  /** Requests exactly as the Expo app sends them (native fetch: no Origin, JSON). */
   const mobile = {
     get: (url: string, token?: string) =>
       withAuth(request(server()).get(url), token).set(mobileHeaders),
@@ -44,7 +30,6 @@ describe('Web <-> mobile sync (integration)', () => {
       withAuth(request(server()).delete(url), token).set(mobileHeaders),
   };
 
-  /** Requests exactly as the Angular site sends them (browser: Origin header). */
   const web = {
     get: (url: string, token?: string) =>
       withAuth(request(server()).get(url), token).set(webHeaders),
@@ -65,7 +50,6 @@ describe('Web <-> mobile sync (integration)', () => {
     return token ? req.set('Authorization', `Bearer ${token}`) : req;
   }
 
-  /** Admin notifications are written by an async event handler: wait until it lands. */
   async function eventually<T>(read: () => Promise<T>, accept: (value: T) => boolean): Promise<T> {
     let last = await read();
     for (let attempt = 0; attempt < 40 && !accept(last); attempt++) {
@@ -93,6 +77,12 @@ describe('Web <-> mobile sync (integration)', () => {
     const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
       .overrideModule(DatabaseModule)
       .useModule(TestDatabaseModule)
+      // 👇 MOCKA A PORTA DO CACHE (EVITA DEADLOCK E CONEXÕES COM REDIS)
+      .overrideProvider(CacheStore)
+      .useValue({
+        get: jest.fn().mockResolvedValue(undefined),
+        set: jest.fn().mockResolvedValue(undefined),
+      })
       .overrideProvider(ImageStorage)
       .useValue({ upload: jest.fn().mockResolvedValue('https://img.example/brigadeiro.png') })
       .overrideProvider(AuthSettings)
@@ -104,15 +94,16 @@ describe('Web <-> mobile sync (integration)', () => {
     applyHttpConventions(app);
     await app.init();
 
-    // 👇 ADICIONE ISSO: Limpa o banco de dados antes de começar
+    // 👇 Limpa o banco APENAS se for MySQL (no SQLite em memória ele já nasce limpo)
     const dataSource = app.get(DataSource);
-    const entities = dataSource.entityMetadatas;
-    await dataSource.query('SET FOREIGN_KEY_CHECKS = 0;');
-    for (const entity of entities) {
-      await dataSource.query(`TRUNCATE TABLE \`${entity.tableName}\`;`);
+    if (dataSource.options.type === 'mysql') {
+      const entities = dataSource.entityMetadatas;
+      await dataSource.query('SET FOREIGN_KEY_CHECKS = 0;');
+      for (const entity of entities) {
+        await dataSource.query(`TRUNCATE TABLE \`${entity.tableName}\`;`);
+      }
+      await dataSource.query('SET FOREIGN_KEY_CHECKS = 1;');
     }
-    await dataSource.query('SET FOREIGN_KEY_CHECKS = 1;');
-    // 👆 FIM DA LIMPEZA
 
     const admins = dataSource.getRepository(AdminSchema);
     await admins.save(
@@ -136,8 +127,13 @@ describe('Web <-> mobile sync (integration)', () => {
   });
 
   afterAll(async () => {
-    // 👇 ADICIONE ISSO: Dá um tempo para os eventos assíncronos terminarem antes de fechar o banco
     await new Promise((resolve) => setTimeout(resolve, 500));
+    
+    // 👇 DESTRÓI A CONEXÃO DO BANCO E FECHA O APP
+    const dataSource = app.get(DataSource);
+    if (dataSource.isInitialized) {
+      await dataSource.destroy();
+    }
     await app.close();
   });
 
@@ -256,7 +252,6 @@ describe('Web <-> mobile sync (integration)', () => {
       expect(res.body.pedido).toMatchObject({
         status: 'pago',
         origem: 'mobile',
-        // R$ 18,00 - R$ 1,80 (SUKI10) + R$ 9,90 shipping to Santo André (free only from R$ 100).
         valor_total: 26.1,
         valor_frete: 9.9,
       });
@@ -317,7 +312,7 @@ describe('Web <-> mobile sync (integration)', () => {
         n.mensagem.includes(`#${mobileOrderId}`),
       );
       
-      expect(notification).toBeDefined(); // 👈 Garante que não vai dar erro caso venha undefined
+      expect(notification).toBeDefined();
       expect(notification?.mensagem).toContain('(mobile app)');
       expect(res.body.data.unreadCount).toBeGreaterThan(0);
     });
@@ -346,7 +341,6 @@ describe('Web <-> mobile sync (integration)', () => {
           endereco_entrega: { estado: 'SP', cidade: 'Diadema' },
         });
       expect(res.status).toBe(201);
-      // R$ 9,00 of products + R$ 5,90 for Diadema (the website's own destination, not the app's).
       expect(res.body.pedido).toMatchObject({
         status: 'pendente',
         origem: 'web',

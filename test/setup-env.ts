@@ -8,3 +8,5 @@ process.env.CLOUDINARY_CLOUD_NAME = 'test';
 process.env.CLOUDINARY_API_KEY = 'test';
 process.env.CLOUDINARY_API_SECRET = 'test';
 process.env.BCRYPT_SALT_ROUNDS = '4';
+process.env.NODE_ENV = 'test';
+delete process.env.REDIS_URL; // 👈 Garante que os testes não tentem usar Redis

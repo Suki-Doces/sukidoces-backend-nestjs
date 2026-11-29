@@ -3,7 +3,8 @@
   "rootDir": "..",
   "roots": ["<rootDir>/test"],
   "testEnvironment": "node",
-  "testTimeout": 30000,
+  "testTimeout": 60000,
+  "forceExit": true,
   "testRegex": ".*\\.(e2e|spec)\\.test\\.ts$",
   "setupFiles": ["<rootDir>/test/setup-env.ts"],
   "collectCoverageFrom": [

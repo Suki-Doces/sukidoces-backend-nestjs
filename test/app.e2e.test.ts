@@ -6,18 +6,13 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { applyCors, applyHttpConventions } from '../src/app.setup';
-import { HEALTH_PROBES, HealthProbe, ImageStorage, TokenService } from '@application/ports';
+import { AuthSettings, CacheStore, HEALTH_PROBES, HealthProbe, ImageStorage, TokenService } from '@application/ports'; // 👈 CacheStore importado
 import { CheckHealthUseCase } from '@application/use-cases/health';
 import { AdminSchema, NotificationSchema } from '@infrastructure/persistence/schemas';
 import { DatabaseModule } from '@infrastructure/persistence';
 import { HealthController } from '@presentation/http/controllers';
 import { TestDatabaseModule } from './test-database.module';
 
-/*
- * Integration tests: the whole application runs (modules, guards, pipes, filter)
- * against an in-memory database. Requests use the public HTTP contract, which is
- * unchanged by the refactoring, so these tests double as a regression harness.
- */
 describe('Suki Doces API (integration)', () => {
   let app: INestApplication;
   const server = () => app.getHttpServer();
@@ -26,8 +21,16 @@ describe('Suki Doces API (integration)', () => {
     const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
       .overrideModule(DatabaseModule)
       .useModule(TestDatabaseModule)
+      // 👇 MOCKA A PORTA DO CACHE (EVITA DEADLOCK E CONEXÕES COM REDIS)
+      .overrideProvider(CacheStore)
+      .useValue({
+        get: jest.fn().mockResolvedValue(undefined),
+        set: jest.fn().mockResolvedValue(undefined),
+      })
       .overrideProvider(ImageStorage)
       .useValue({ upload: jest.fn().mockResolvedValue('https://img.example/photo.png') })
+      .overrideProvider(AuthSettings) 
+      .useValue({ emailVerificationRequired: true })
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -35,19 +38,26 @@ describe('Suki Doces API (integration)', () => {
     applyHttpConventions(app);
     await app.init();
 
-    // 👇 Limpa o banco de dados antes de começar
+    // 👇 Limpa o banco APENAS se for MySQL (no SQLite em memória ele já nasce limpo)
     const dataSource = app.get(DataSource);
-    const entities = dataSource.entityMetadatas;
-    await dataSource.query('SET FOREIGN_KEY_CHECKS = 0;');
-    for (const entity of entities) {
-      await dataSource.query(`TRUNCATE TABLE \`${entity.tableName}\`;`);
+    if (dataSource.options.type === 'mysql') {
+      const entities = dataSource.entityMetadatas;
+      await dataSource.query('SET FOREIGN_KEY_CHECKS = 0;');
+      for (const entity of entities) {
+        await dataSource.query(`TRUNCATE TABLE \`${entity.tableName}\`;`);
+      }
+      await dataSource.query('SET FOREIGN_KEY_CHECKS = 1;');
     }
-    await dataSource.query('SET FOREIGN_KEY_CHECKS = 1;');
   });
 
   afterAll(async () => {
-    // 👇 Dá um tempo para os eventos assíncronos (notificações) terminarem antes de fechar o banco
     await new Promise((resolve) => setTimeout(resolve, 500));
+    
+    // 👇 DESTRÓI A CONEXÃO DO BANCO E FECHA O APP
+    const dataSource = app.get(DataSource);
+    if (dataSource.isInitialized) {
+      await dataSource.destroy();
+    }
     await app.close();
   });
 
@@ -57,7 +67,6 @@ describe('Suki Doces API (integration)', () => {
       expect(res.body.checks.database.status).toBe('up');
       expect(['up', 'down']).toContain(res.body.checks.memory.status);
       
-      // 👇 CORREÇÃO DO TYPESCRIPT AQUI
       const checks = res.body.checks as Record<string, { status: string }>;
       const healthy = Object.values(checks).every(
         (check) => check.status === 'up',
@@ -73,7 +82,6 @@ describe('Suki Doces API (integration)', () => {
       const ready = await request(server()).get('/health/ready');
       expect(ready.body.checks.database.status).toBe('up');
       
-      // 👇 CORREÇÃO DO TYPESCRIPT AQUI
       const readyChecks = ready.body.checks as Record<string, { status: string }>;
       const healthy = Object.values(readyChecks).every(
         (check) => check.status === 'up',
@@ -454,7 +462,6 @@ describe('Suki Doces API (integration)', () => {
         quantidade: 1,
         total: 45.9,
       });
-      // No destination yet (no saved address, none sent): shipping is decided later.
       expect(cart.body.data).toMatchObject({ frete: 0, freteCalculado: false, total: 45.9 });
 
       const diadema = await request(server())
@@ -472,7 +479,6 @@ describe('Suki Doces API (integration)', () => {
         .set('Authorization', `Bearer ${customerToken}`);
       expect(unknownState.body.data).toMatchObject({ frete: 0, freteCalculado: false });
 
-      // The customer saves an address: it becomes the default destination for cart and checkout.
       const saved = await request(server())
         .put('/suki-doces/usuario/perfil')
         .set('Authorization', `Bearer ${customerToken}`)
@@ -521,7 +527,6 @@ describe('Suki Doces API (integration)', () => {
         .send({ produtos: [{ id_produto: productId, quantidade: 2 }], metodo_pagamento: 'pix' });
 
       expect(res.status).toBe(201);
-      // 2 x R$ 45,90 = R$ 91,80 (below R$ 100) + R$ 9,90 for Santo André (the saved address).
       expect(res.body.pedido.valor_total).toBeCloseTo(101.7);
       expect(res.body.pedido.valor_frete).toBeCloseTo(9.9);
       expect(res.body.pedido.status).toBe('pago');
@@ -747,7 +752,7 @@ describe('Suki Doces API (integration)', () => {
         .get('/suki-doces/admin/notificacoes?limit=99999')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(res.status).toBe(200);
-      expect(res.body.data.pagination.limit).toBe(100); // page size is capped
+      expect(res.body.data.pagination.limit).toBe(100);
     });
   });
 });
@@ -782,7 +787,6 @@ describe('health check when a dependency is down', () => {
     });
     expect(res.body.checks.memory.status).toBe('up');
 
-    // liveness must not depend on the broken dependency
     expect((await request(app.getHttpServer()).get('/health/live')).status).toBe(200);
 
     await app.close();
@@ -802,4 +806,4 @@ describe('health check when a dependency is down', () => {
     expect(report.status).toBe('error');
     expect(report.checks.database.status).toBe('down');
   });
-})
+});

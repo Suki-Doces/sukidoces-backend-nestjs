@@ -38,4 +38,13 @@ export const envValidationSchema = Joi.object({
   FRONTEND_URL: Joi.string().allow('').optional(),
   CLIENT_URL: Joi.string().allow('').optional(),
   SESSION_SECRET: Joi.string().allow('').optional(),
+
+  // 👇 NOVAS VARIÁVEIS ADICIONADAS AQUI 👇
+
+  /** Se preenchido (ex: redis://localhost:6379), ativa o cache no Redis. Se vazio, usa memória RAM. */
+  REDIS_URL: Joi.string().uri().allow('').optional(),
+
+  /** Configurações para buscar segredos na AWS em produção (opcionais para dev/CI). */
+  AWS_REGION: Joi.string().allow('').optional(),
+  AWS_SECRET_ID: Joi.string().allow('').optional(),
 });

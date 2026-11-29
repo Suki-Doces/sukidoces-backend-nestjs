@@ -1,4 +1,3 @@
-import { CacheModule } from '@nestjs/cache-manager';
 import { Global, Module } from '@nestjs/common';
 import {
   AppLogger,
@@ -57,7 +56,7 @@ import {
 @Module({
   imports: [
     PersistenceModule,
-    CacheModule.register({ isGlobal: true, ttl: 5 * 60 * 1000, max: 100 }),
+    // 👇 O CacheModule foi removido daqui. Ele será configurado globalmente no AppModule.
   ],
   providers: [
     { provide: PasswordHasher, useClass: BcryptPasswordHasher },

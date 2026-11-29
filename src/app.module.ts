@@ -1,8 +1,10 @@
 import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
+import { CacheModule } from '@nestjs/cache-manager'; // 👈 Import adicionado
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { createKeyv } from '@keyv/redis'; // 👈 Import do Redis adicionado
 import { envValidationSchema } from '@infrastructure/config';
 import { InfrastructureModule } from '@infrastructure';
 import { DatabaseModule } from '@infrastructure/persistence';
@@ -33,6 +35,27 @@ import {
       validationSchema: envValidationSchema,
       validationOptions: { abortEarly: false },
     }),
+    
+    // 👇 CONFIGURAÇÃO DO CACHE (Memória local ou Redis em prod)
+    CacheModule.registerAsync({
+      isGlobal: true, // Permite injetar o CACHE_MANAGER em qualquer lugar
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: async (config: ConfigService) => {
+        const redisUrl = config.get<string>('REDIS_URL');
+        
+        // Se REDIS_URL estiver no .env (ex: redis://localhost:6379), usa o Redis
+        if (redisUrl) {
+          return {
+            stores: [createKeyv(redisUrl)],
+          };
+        }
+        
+        // Se não, cai no cache em memória padrão (ideal para testes e dev local sem Docker)
+        return {};
+      },
+    }),
+
     EventEmitterModule.forRoot(),
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule],
@@ -48,7 +71,7 @@ import {
 
     // Outer layers: persistence/adapters (infrastructure) and HTTP feature modules (presentation).
     DatabaseModule,
-    InfrastructureModule,
+    InfrastructureModule, // O seu CacheManagerStore deve estar sendo provido aqui!
     UsersModule,
     AdminModule,
     CatalogModule,

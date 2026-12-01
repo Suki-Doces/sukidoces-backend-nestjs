@@ -32,4 +32,9 @@ export class WebhookDispatchHandler {
   onOrderCancelled(event: DomainEvent) {
     return this.dispatchWebhooks.execute(event);
   }
+
+  @OnEvent(DomainEventNames.CONTACT_MESSAGE_RECEIVED)
+  onContactMessageReceived(event: DomainEvent) {
+    return this.dispatchWebhooks.execute(event);
+  }
 }

@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { UserRole } from '@domain/enums';
+import { ContactMessageReceivedEvent } from '@domain/events';
 import { ContactMessageRepository } from '@domain/repositories';
 import { InternalError } from '@application/errors';
+import { EventPublisher } from '@application/ports';
 
 export interface Requester {
   id: number;
@@ -20,9 +22,13 @@ export interface CreateContactMessageInput {
 
 @Injectable()
 export class CreateContactMessageUseCase {
-  constructor(private readonly messages: ContactMessageRepository) {}
+  constructor(
+    private readonly messages: ContactMessageRepository,
+    private readonly events: EventPublisher,
+  ) {}
 
   async execute(input: CreateContactMessageInput): Promise<{ id: number }> {
+    let id: number;
     try {
       const { requester, ...data } = input;
       const created = await this.messages.create({
@@ -30,9 +36,12 @@ export class CreateContactMessageUseCase {
         // Admins sending a message are not linked to a customer account.
         userId: requester && requester.role !== UserRole.ADMIN ? requester.id : undefined,
       });
-      return { id: created.id };
+      id = created.id;
     } catch {
       throw new InternalError('Error saving the message. Please try again later.');
     }
+
+    this.events.publish(new ContactMessageReceivedEvent(id, input.name, input.subject));
+    return { id };
   }
 }

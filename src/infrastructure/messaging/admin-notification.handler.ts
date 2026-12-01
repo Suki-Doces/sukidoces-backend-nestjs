@@ -3,6 +3,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { NotifyAdminUseCase } from '@application/use-cases/notifications';
 import { NotificationType, OrderOrigin } from '@domain/enums';
 import {
+  ContactMessageReceivedEvent,
   DomainEventNames,
   OrderCancelledEvent,
   OrderCreatedEvent,
@@ -12,11 +13,11 @@ import {
 } from '@domain/events';
 
 const ORIGIN_LABELS: Record<string, string> = {
-  [OrderOrigin.WEB]: ' (website)',
-  [OrderOrigin.MOBILE]: ' (mobile app)',
+  [OrderOrigin.WEB]: ' (site)',
+  [OrderOrigin.MOBILE]: ' (app)',
 };
 
-/** Turns domain events into in-app notifications for the administrator. */
+/** Turns domain events into in-app notifications for the administrator (texts shown in the pt-BR admin panel). */
 @Injectable()
 export class AdminNotificationHandler {
   constructor(private readonly notifyAdmin: NotifyAdminUseCase) {}
@@ -24,8 +25,8 @@ export class AdminNotificationHandler {
   @OnEvent(DomainEventNames.USER_REGISTERED)
   onUserRegistered(event: UserRegisteredEvent) {
     return this.notifyAdmin.execute({
-      title: 'New Registration!',
-      message: `New registration! ${event.userName} created an account.`,
+      title: 'Novo cliente',
+      message: `${event.userName} criou uma conta.`,
       type: NotificationType.USER,
     });
   }
@@ -33,8 +34,8 @@ export class AdminNotificationHandler {
   @OnEvent(DomainEventNames.ORDER_CREATED)
   onOrderCreated(event: OrderCreatedEvent) {
     return this.notifyAdmin.execute({
-      title: 'New Suki Doces Order!',
-      message: `Order #${event.orderId} of R$ ${event.totalAmount.toFixed(2)}${ORIGIN_LABELS[event.origin ?? ''] ?? ''}.`,
+      title: 'Novo pedido recebido',
+      message: `Pedido #${event.orderId} de R$ ${event.totalAmount.toFixed(2).replace('.', ',')}${ORIGIN_LABELS[event.origin ?? ''] ?? ''}.`,
       type: NotificationType.SALE,
     });
   }
@@ -42,8 +43,8 @@ export class AdminNotificationHandler {
   @OnEvent(DomainEventNames.ORDER_PAID)
   onOrderPaid(event: OrderPaidEvent) {
     return this.notifyAdmin.execute({
-      title: 'Payment Confirmed!',
-      message: `Order #${event.orderId} paid.`,
+      title: 'Pagamento confirmado',
+      message: `Pedido #${event.orderId} foi pago.`,
       type: NotificationType.SALE,
     });
   }
@@ -51,8 +52,8 @@ export class AdminNotificationHandler {
   @OnEvent(DomainEventNames.ORDER_STATUS_UPDATED)
   onOrderStatusUpdated(event: OrderStatusUpdatedEvent) {
     return this.notifyAdmin.execute({
-      title: 'Status Update!',
-      message: `Order #${event.orderId} was updated to: ${event.newStatus.toUpperCase()}.`,
+      title: 'Status do pedido atualizado',
+      message: `Pedido #${event.orderId} foi atualizado para: ${event.newStatus.toUpperCase()}.`,
       type: NotificationType.ORDER,
     });
   }
@@ -60,9 +61,18 @@ export class AdminNotificationHandler {
   @OnEvent(DomainEventNames.ORDER_CANCELLED)
   onOrderCancelled(event: OrderCancelledEvent) {
     return this.notifyAdmin.execute({
-      title: 'Order Cancelled',
-      message: `Order #${event.orderId} was cancelled by the customer.`,
+      title: 'Pedido cancelado',
+      message: `Pedido #${event.orderId} foi cancelado pelo cliente.`,
       type: NotificationType.CANCELLATION,
+    });
+  }
+
+  @OnEvent(DomainEventNames.CONTACT_MESSAGE_RECEIVED)
+  onContactMessageReceived(event: ContactMessageReceivedEvent) {
+    return this.notifyAdmin.execute({
+      title: 'Nova mensagem de contato',
+      message: `${event.senderName} enviou uma mensagem: "${event.subject}".`,
+      type: NotificationType.CONTACT,
     });
   }
 }

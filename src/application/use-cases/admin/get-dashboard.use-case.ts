@@ -29,6 +29,7 @@ export interface DashboardView {
     createdAt: Date;
     status: string;
     totalAmount: number;
+    paymentMethod: string | null;
     origin: string | null;
   }[];
 }
@@ -100,6 +101,7 @@ export class GetDashboardUseCase {
         createdAt: order.createdAt,
         status: order.status,
         totalAmount: Number(order.totalAmount),
+        paymentMethod: order.paymentMethod ?? null,
         origin: order.origin ?? null,
       })),
     };

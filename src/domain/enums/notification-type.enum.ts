@@ -3,4 +3,5 @@ export enum NotificationType {
   SALE = 'venda',
   ORDER = 'pedido',
   CANCELLATION = 'cancelamento',
+  CONTACT = 'contato',
 }

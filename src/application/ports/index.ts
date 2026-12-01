@@ -1,7 +1,6 @@
 export * from './app-logger';
 export * from './cache-store';
 export * from './chat-assistant';
-export * from './email-sender';
 export * from './error-reporter';
 export * from './event-publisher';
 export * from './health-probe';
@@ -13,4 +12,3 @@ export * from './request-hasher';
 export * from './token-service';
 export * from './unit-of-work';
 export * from './webhook-client';
-export * from './auth-settings';

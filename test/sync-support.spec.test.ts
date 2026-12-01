@@ -3,9 +3,7 @@ import { CouponType, OrderOrigin, PaymentMethod, parseOrderOrigin } from '@domai
 import { BadRequestError } from '@application/errors';
 import { ValidateCouponUseCase } from '@application/use-cases/orders';
 import { normalizeAddresses } from '@application/use-cases/users/normalize-addresses';
-import { ConfigAuthSettings } from '@infrastructure/security';
 import { CouponRepository } from '@domain/repositories';
-import { ConfigService } from '@nestjs/config';
 
 describe('order origin', () => {
   it.each([
@@ -113,18 +111,5 @@ describe('ValidateCouponUseCase', () => {
     await expect(new ValidateCouponUseCase(coupons(null)).execute('  ')).rejects.toThrow(
       'Coupon code is required',
     );
-  });
-});
-
-describe('ConfigAuthSettings', () => {
-  const settingsFor = (value: unknown) =>
-    new ConfigAuthSettings({ get: () => value } as unknown as ConfigService);
-
-  it('requires e-mail verification unless explicitly disabled', () => {
-    expect(settingsFor(undefined).emailVerificationRequired).toBe(true);
-    expect(settingsFor(true).emailVerificationRequired).toBe(true);
-    expect(settingsFor('true').emailVerificationRequired).toBe(true);
-    expect(settingsFor(false).emailVerificationRequired).toBe(false);
-    expect(settingsFor('false').emailVerificationRequired).toBe(false);
   });
 });

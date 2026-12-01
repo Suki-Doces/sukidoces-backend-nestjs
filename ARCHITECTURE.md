@@ -83,7 +83,6 @@ As portas (`application/ports`) descrevem tudo o que fica fora da lógica de neg
 | `PasswordHasher` | `BcryptPasswordHasher` |
 | `TokenService` | `JwtTokenService` (segredos separados para access e refresh token) |
 | `ImageStorage` | `CloudinaryImageStorage` |
-| `EmailSender` | `SmtpEmailSender` (apenas registra em log quando o SMTP não está configurado) |
 | `ChatAssistant` | `GeminiChatAssistant` |
 | `EventPublisher` | `EventEmitterPublisher` |
 | `CacheStore` | `CacheManagerStore` (em memória; usar Redis é só uma mudança de configuração) |

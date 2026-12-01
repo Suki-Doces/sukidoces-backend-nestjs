@@ -2,13 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { UserRole } from '@domain/enums';
 import { UserRepository } from '@domain/repositories';
 import { UnauthorizedError } from '@application/errors';
-import {
-  AuthSettings,
-  RefreshTokenStore,
-  TokenClaims,
-  TokenPair,
-  TokenService,
-} from '@application/ports';
+import { RefreshTokenStore, TokenClaims, TokenPair, TokenService } from '@application/ports';
 import { registerRefreshSession } from './register-refresh-session';
 
 @Injectable()
@@ -17,7 +11,6 @@ export class RefreshTokenUseCase {
     private readonly tokens: TokenService,
     private readonly refreshTokens: RefreshTokenStore,
     private readonly users: UserRepository,
-    private readonly authSettings: AuthSettings,
   ) {}
 
   async execute(refreshToken: string): Promise<TokenPair> {
@@ -34,8 +27,8 @@ export class RefreshTokenUseCase {
 
     if (claims.role !== UserRole.ADMIN) {
       const user = await this.users.findById(claims.id);
-      if (!user || (this.authSettings.emailVerificationRequired && !user.emailVerified)) {
-        throw new UnauthorizedError('Email address is not verified');
+      if (!user) {
+        throw new UnauthorizedError('Invalid or expired refresh token');
       }
     }
 

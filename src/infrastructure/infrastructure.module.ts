@@ -1,10 +1,8 @@
 import { Global, Module } from '@nestjs/common';
 import {
   AppLogger,
-  AuthSettings,
   CacheStore,
   ChatAssistant,
-  EmailSender,
   ErrorReporter,
   EventPublisher,
   HEALTH_PROBES,
@@ -22,7 +20,6 @@ import {
   CloudinaryImageStorage,
   FetchWebhookClient,
   GeminiChatAssistant,
-  SmtpEmailSender,
 } from '@infrastructure/external';
 
 import { DatabaseHealthProbe, MemoryHealthProbe } from '@infrastructure/health';
@@ -42,14 +39,13 @@ import {
 import { PersistenceModule } from '@infrastructure/persistence';
 import {
   BcryptPasswordHasher,
-  ConfigAuthSettings,
   JwtTokenService,
   Sha256RequestHasher,
 } from '@infrastructure/security';
 
 /**
  * Composition root of the outer layer: every application port is bound here
- * to its concrete adapter. Swapping an adapter (another e-mail provider, Redis
+ * to its concrete adapter. Swapping an adapter (another storage provider,
  * cache, ...) is a one-line change in this file.
  */
 @Global()
@@ -60,11 +56,9 @@ import {
   ],
   providers: [
     { provide: PasswordHasher, useClass: BcryptPasswordHasher },
-    { provide: AuthSettings, useClass: ConfigAuthSettings },
     { provide: TokenService, useClass: JwtTokenService },
     { provide: RequestHasher, useClass: Sha256RequestHasher },
     { provide: ImageStorage, useClass: CloudinaryImageStorage },
-    { provide: EmailSender, useClass: SmtpEmailSender },
     { provide: ChatAssistant, useClass: GeminiChatAssistant },
     { provide: EventPublisher, useClass: EventEmitterPublisher },
     { provide: CacheStore, useClass: CacheManagerStore },
@@ -86,12 +80,10 @@ import {
   ],
   exports: [
     PersistenceModule,
-    AuthSettings,
     PasswordHasher,
     TokenService,
     RequestHasher,
     ImageStorage,
-    EmailSender,
     ChatAssistant,
     EventPublisher,
     CacheStore,

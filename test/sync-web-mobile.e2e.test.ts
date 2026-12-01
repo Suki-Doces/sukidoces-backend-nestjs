@@ -5,7 +5,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { applyCors, applyHttpConventions } from '../src/app.setup';
-import { AuthSettings, CacheStore, ImageStorage } from '@application/ports'; // 👈 CacheStore importado
+import { CacheStore, ImageStorage } from '@application/ports';
 import { AdminSchema, CouponSchema } from '@infrastructure/persistence/schemas';
 import { DatabaseModule } from '@infrastructure/persistence';
 import { TestDatabaseModule } from './test-database.module';
@@ -85,8 +85,6 @@ describe('Web <-> mobile sync (integration)', () => {
       })
       .overrideProvider(ImageStorage)
       .useValue({ upload: jest.fn().mockResolvedValue('https://img.example/brigadeiro.png') })
-      .overrideProvider(AuthSettings)
-      .useValue({ emailVerificationRequired: false })
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -128,7 +126,7 @@ describe('Web <-> mobile sync (integration)', () => {
 
   afterAll(async () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
-    
+
     // 👇 DESTRÓI A CONEXÃO DO BANCO E FECHA O APP
     const dataSource = app.get(DataSource);
     if (dataSource.isInitialized) {
@@ -308,11 +306,11 @@ describe('Web <-> mobile sync (integration)', () => {
             n.mensagem.includes(`#${mobileOrderId}`),
           ),
       );
-      
+
       const notification = res.body.data.notifications.find((n: { mensagem: string }) =>
         n.mensagem.includes(`#${mobileOrderId}`),
       );
-      
+
       expect(notification).toBeDefined();
       expect(notification?.mensagem).toContain('(mobile app)');
       expect(res.body.data.unreadCount).toBeGreaterThan(0);

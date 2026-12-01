@@ -23,7 +23,7 @@ do app recarrega ao abrir, ao puxar para baixo e a cada 20 s.
 - **`POST /suki-doces/cupons/validar`** `{ codigo, subtotal }` → `{ codigo, tipo, valor, valor_desconto }`
   (o site já chamava essa rota, que não existia em nenhum backend).
 - **`PUT /admin/contatos/:id/mark-read`** e **`DELETE /admin/contatos/:id`** (usadas pelo painel).
-- **`EMAIL_VERIFICATION_REQUIRED`** (padrão `true`). Com `false`, contas novas entram direto.
+- **Confirmação de e-mail**: não é exigida para cadastro, login, renovação de sessão ou acesso às rotas protegidas.
 - Endereço enviado no formato antigo do Prisma (`{ create }` / `{ update: { where, data } }`) é convertido
   para a lista salva em `usuario.enderecos`.
 - Carrinho vazio não cobra mais frete (antes devolvia R$ 8,90 com zero itens).

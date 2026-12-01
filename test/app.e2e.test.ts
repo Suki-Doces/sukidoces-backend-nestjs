@@ -6,9 +6,9 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { applyCors, applyHttpConventions } from '../src/app.setup';
-import { AuthSettings, CacheStore, HEALTH_PROBES, HealthProbe, ImageStorage, TokenService } from '@application/ports'; // 👈 CacheStore importado
+import { CacheStore, HEALTH_PROBES, HealthProbe, ImageStorage } from '@application/ports';
 import { CheckHealthUseCase } from '@application/use-cases/health';
-import { AdminSchema, NotificationSchema } from '@infrastructure/persistence/schemas';
+import { AdminSchema, NotificationSchema, UserSchema } from '@infrastructure/persistence/schemas';
 import { DatabaseModule } from '@infrastructure/persistence';
 import { HealthController } from '@presentation/http/controllers';
 import { TestDatabaseModule } from './test-database.module';
@@ -29,8 +29,6 @@ describe('Suki Doces API (integration)', () => {
       })
       .overrideProvider(ImageStorage)
       .useValue({ upload: jest.fn().mockResolvedValue('https://img.example/photo.png') })
-      .overrideProvider(AuthSettings) 
-      .useValue({ emailVerificationRequired: true })
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -199,6 +197,7 @@ describe('Suki Doces API (integration)', () => {
         nome: 'Maria Teste',
         email: user.email,
         nivel: 'cliente',
+        email_verificado: true,
       });
       accessToken = res.body.token;
       refreshToken = res.body.refreshToken;
@@ -212,28 +211,17 @@ describe('Suki Doces API (integration)', () => {
     });
 
     it('returns the profile without ever exposing the password hash', async () => {
-      const pendingProfile = await request(server())
+      await app
+        .get(DataSource)
+        .getRepository(UserSchema)
+        .update({ id: userId }, { emailVerified: false });
+
+      const profile = await request(server())
         .get('/suki-doces/usuario/perfil')
         .set('Authorization', `Bearer ${accessToken}`);
-      expect(pendingProfile.status).toBe(401);
-
-      const pendingLogin = await request(server())
-        .post('/suki-doces/usuario/login')
-        .send({ email: user.email, senha: user.senha });
-      expect(pendingLogin.status).toBe(401);
-
-      const verificationToken = await app.get(TokenService).signEmailVerificationToken(userId);
-      const verified = await request(server())
-        .get('/suki-doces/usuario/verificar-email')
-        .query({ token: verificationToken });
-      expect(verified.status).toBe(200);
-
-      const res = await request(server())
-        .get('/suki-doces/usuario/perfil')
-        .set('Authorization', `Bearer ${accessToken}`);
-      expect(res.status).toBe(200);
-      expect(res.body.data.user.email).toBe(user.email);
-      expect(JSON.stringify(res.body)).not.toMatch(/senha|password/i);
+      expect(profile.status).toBe(200);
+      expect(profile.body.data.user.email).toBe(user.email);
+      expect(JSON.stringify(profile.body)).not.toMatch(/senha|password/i);
     });
 
     it('logs in with the right password and rejects the wrong one', async () => {
@@ -314,13 +302,6 @@ describe('Suki Doces API (integration)', () => {
         telefone: '11988887777',
       });
       customerToken = registration.body.token;
-      const verificationToken = await app
-        .get(TokenService)
-        .signEmailVerificationToken(registration.body.user.id);
-      await request(server())
-        .get('/suki-doces/usuario/verificar-email')
-        .query({ token: verificationToken })
-        .expect(200);
     });
 
     it('admin login reports the admin role', async () => {

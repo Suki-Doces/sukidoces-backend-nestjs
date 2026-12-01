@@ -33,8 +33,8 @@ export class WebhookDispatchHandler {
     return this.dispatchWebhooks.execute(event);
   }
 
-  @OnEvent(DomainEventNames.CONTACT_MESSAGE_RECEIVED)
-  onContactMessageReceived(event: DomainEvent) {
+  @OnEvent(DomainEventNames.CONTACT_CREATED)
+  onContactCreated(event: DomainEvent) {
     return this.dispatchWebhooks.execute(event);
   }
 }

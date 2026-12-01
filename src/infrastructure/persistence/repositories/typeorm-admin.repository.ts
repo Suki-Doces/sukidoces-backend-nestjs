@@ -14,8 +14,12 @@ export class TypeOrmAdminRepository implements AdminRepository {
   }
 
   async findFirst() {
-    const [admin] = await this.repo.find({ take: 1 });
+    const [admin] = await this.repo.find({ order: { id: 'ASC' }, take: 1 });
     return admin ?? null;
+  }
+
+  findAll() {
+    return this.repo.find({ order: { id: 'ASC' } });
   }
 
   async updatePassword(id: number, passwordHash: string) {

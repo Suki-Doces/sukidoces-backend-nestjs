@@ -31,7 +31,14 @@ export class RefreshTokenUseCase {
     if (claims.type !== 'refresh') {
       throw new UnauthorizedError('Provided token is not a refresh token');
     }
-    
+
+    if (claims.role !== UserRole.ADMIN) {
+      const user = await this.users.findById(claims.id);
+      if (!user || (this.authSettings.emailVerificationRequired && !user.emailVerified)) {
+        throw new UnauthorizedError('Email address is not verified');
+      }
+    }
+
     if (!(await this.refreshTokens.consume(refreshToken))) {
       throw new UnauthorizedError('Refresh token has already been used or revoked');
     }

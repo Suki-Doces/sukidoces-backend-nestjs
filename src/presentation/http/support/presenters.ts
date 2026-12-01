@@ -178,7 +178,6 @@ export const presentDashboard = (dashboard: DashboardView) => ({
     data_pedido: transaction.createdAt,
     status: transaction.status,
     valor_total: transaction.totalAmount,
-    metodo_pagamento: transaction.paymentMethod,
     origem: transaction.origin,
   })),
 });

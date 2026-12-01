@@ -33,7 +33,14 @@ export class JwtAuthGuard implements CanActivate {
       throw new InvalidTokenError();
     }
 
+    if (claims.role !== UserRole.ADMIN) {
+      const user = await this.users.findById(claims.id);
+      if (!user || (this.authSettings.emailVerificationRequired && !user.emailVerified)) {
+        throw new UnauthorizedError('Email address is not verified');
+      }
+    }
+
     request.user = claims;
-    return true; 
+    return true;
   }
 }

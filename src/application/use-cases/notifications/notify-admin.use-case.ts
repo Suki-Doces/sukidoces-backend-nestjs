@@ -13,9 +13,12 @@ export class NotifyAdminUseCase {
 
   async execute(input: { title: string; message: string; type: string }): Promise<void> {
     try {
-      // The inbox is shared (see NotificationsController); adminId is informative only.
-      const admin = await this.admins.findFirst();
-      await this.notifications.createForAdmin({ adminId: admin?.id ?? null, ...input });
+      const admins = await this.admins.findAll();
+      if (admins.length === 0) return;
+
+      await Promise.all(
+        admins.map((admin) => this.notifications.createForAdmin({ adminId: admin.id, ...input })),
+      );
     } catch (error) {
       this.logger.error('Failed to create admin notification', error);
     }

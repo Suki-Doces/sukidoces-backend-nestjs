@@ -49,6 +49,9 @@ export class LoginUseCase {
       await this.assertPassword(input.password, user.password, (hash) =>
         this.users.updatePassword(user.id, hash),
       );
+      if (this.authSettings.emailVerificationRequired && !user.emailVerified) {
+        throw new UnauthorizedError('Email address is not verified');
+      }
       const tokens = await this.tokens.issuePair({
         id: user.id,
         email: user.email,

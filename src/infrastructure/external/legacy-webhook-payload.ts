@@ -1,5 +1,5 @@
 import {
-  ContactMessageReceivedEvent,
+  ContactMessageCreatedEvent,
   DomainEvent,
   DomainEventNames,
   OrderCancelledEvent,
@@ -40,12 +40,14 @@ function toEventPayload(event: DomainEvent): Record<string, unknown> {
       };
     case DomainEventNames.ORDER_CANCELLED:
       return { idPedido: (event as OrderCancelledEvent).orderId };
-    case DomainEventNames.CONTACT_MESSAGE_RECEIVED:
+    case DomainEventNames.CONTACT_CREATED: {
+      const contactEvent = event as ContactMessageCreatedEvent;
       return {
-        idContato: (event as ContactMessageReceivedEvent).messageId,
-        nome: (event as ContactMessageReceivedEvent).senderName,
-        assunto: (event as ContactMessageReceivedEvent).subject,
+        contatoId: contactEvent.contactId,
+        nome: contactEvent.senderName,
+        assunto: contactEvent.subject,
       };
+    }
     default:
       return {};
   }

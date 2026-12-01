@@ -9,24 +9,19 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { TokenClaims } from '@application/ports';
 import {
   DeleteNotificationUseCase,
   ListNotificationsUseCase,
   MarkAllNotificationsReadUseCase,
   MarkNotificationReadUseCase,
+  ResolveAdminNotificationOwnerUseCase,
 } from '@application/use-cases/notifications';
 
-import { NotificationOwner } from '@domain/repositories';
+import { CurrentUser } from '@presentation/http/decorators';
 import { AdminGuard, JwtAuthGuard } from '@presentation/http/guards';
 
 import { successResponse, presentNotification } from '@presentation/http/support';
-
-/**
- * Admin notifications are a shared inbox. They used to be filtered by the logged-in id,
- * but they are created for the first `administradores` row, so any other admin (or an
- * admin that logs in through `usuarios`) never saw them.
- */
-const ADMIN_INBOX: NotificationOwner = { adminInbox: true };
 
 @ApiTags('notifications')
 @Controller('admin/notificacoes')
@@ -37,12 +32,14 @@ export class NotificationsController {
     private readonly markRead: MarkNotificationReadUseCase,
     private readonly markAllRead: MarkAllNotificationsReadUseCase,
     private readonly deleteNotification: DeleteNotificationUseCase,
+    private readonly resolveOwner: ResolveAdminNotificationOwnerUseCase,
   ) {}
 
   @Get()
-  async list(@Query() query: Record<string, string>) {
+  async list(@CurrentUser() user: TokenClaims, @Query() query: Record<string, string>) {
+    const owner = await this.resolveOwner.execute(user);
     const result = await this.listNotifications.execute({
-      owner: ADMIN_INBOX,
+      owner,
       page: query.page,
       limit: query.limit,
     });
@@ -54,20 +51,23 @@ export class NotificationsController {
   }
 
   @Put('read-all')
-  async readAll() {
-    await this.markAllRead.execute(ADMIN_INBOX);
+  async readAll(@CurrentUser() user: TokenClaims) {
+    const owner = await this.resolveOwner.execute(user);
+    await this.markAllRead.execute(owner);
     return successResponse('All notifications marked as read');
   }
 
   @Put(':id/read')
-  async read(@Param('id', ParseIntPipe) id: number) {
-    await this.markRead.execute(ADMIN_INBOX, id);
+  async read(@CurrentUser() user: TokenClaims, @Param('id', ParseIntPipe) id: number) {
+    const owner = await this.resolveOwner.execute(user);
+    await this.markRead.execute(owner, id);
     return successResponse('Notification marked as read');
   }
 
   @Delete(':id')
-  async remove(@Param('id', ParseIntPipe) id: number) {
-    await this.deleteNotification.execute(ADMIN_INBOX, id);
+  async remove(@CurrentUser() user: TokenClaims, @Param('id', ParseIntPipe) id: number) {
+    const owner = await this.resolveOwner.execute(user);
+    await this.deleteNotification.execute(owner, id);
     return successResponse('Notification deleted');
   }
 }

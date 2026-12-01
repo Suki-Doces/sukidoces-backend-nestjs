@@ -5,7 +5,7 @@ export const DomainEventNames = {
   ORDER_PAID: 'admin-notification.pedido-pago',
   ORDER_STATUS_UPDATED: 'admin-notification.pedido-status-atualizado',
   ORDER_CANCELLED: 'admin-notification.pedido-cancelado',
-  CONTACT_MESSAGE_RECEIVED: 'admin-notification.mensagem-contato',
+  CONTACT_CREATED: 'admin-notification.contato-recebido',
 } as const;
 
 export type DomainEventName = (typeof DomainEventNames)[keyof typeof DomainEventNames];
@@ -46,10 +46,10 @@ export class OrderCancelledEvent implements DomainEvent {
   constructor(public readonly orderId: number) {}
 }
 
-export class ContactMessageReceivedEvent implements DomainEvent {
-  readonly name = DomainEventNames.CONTACT_MESSAGE_RECEIVED;
+export class ContactMessageCreatedEvent implements DomainEvent {
+  readonly name = DomainEventNames.CONTACT_CREATED;
   constructor(
-    public readonly messageId: number,
+    public readonly contactId: number,
     public readonly senderName: string,
     public readonly subject: string,
   ) {}

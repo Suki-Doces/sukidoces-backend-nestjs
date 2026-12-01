@@ -4,6 +4,7 @@ import {
   ListNotificationsUseCase,
   MarkAllNotificationsReadUseCase,
   MarkNotificationReadUseCase,
+  ResolveAdminNotificationOwnerUseCase,
 } from '@application/use-cases/notifications';
 
 import { NotificationsController } from '@presentation/http/controllers';
@@ -15,6 +16,7 @@ import { NotificationsController } from '@presentation/http/controllers';
     MarkNotificationReadUseCase,
     MarkAllNotificationsReadUseCase,
     DeleteNotificationUseCase,
+    ResolveAdminNotificationOwnerUseCase,
   ],
 })
 export class NotificationsModule {}

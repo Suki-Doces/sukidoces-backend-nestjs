@@ -1,14 +1,7 @@
 import { Notification } from '@domain/entities';
 
-/**
- * Who a notification belongs to. `adminInbox` is the shared administrator inbox:
- * every notification not addressed to a customer, regardless of which admin
- * account (administradores row or usuarios row with role admin) is logged in.
- */
 export type NotificationOwner =
-  | { userId: number; adminId?: never; adminInbox?: never }
-  | { userId?: never; adminId: number; adminInbox?: never }
-  | { userId?: never; adminId?: never; adminInbox: true };
+  { userId: number; adminId?: never } | { userId?: never; adminId: number };
 
 export abstract class NotificationRepository {
   abstract findByOwner(
@@ -28,7 +21,7 @@ export abstract class NotificationRepository {
     type: string;
   }): Promise<Notification>;
   abstract createForAdmin(data: {
-    adminId: number | null;
+    adminId: number;
     title: string;
     message: string;
     type: string;

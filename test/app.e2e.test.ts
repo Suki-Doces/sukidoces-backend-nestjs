@@ -651,7 +651,6 @@ describe('Suki Doces API (integration)', () => {
       expect(dashboard.body.data.resumo.totalPedidos).toBeGreaterThanOrEqual(2);
       expect(Array.isArray(dashboard.body.data.produtosDestaque)).toBe(true);
       expect(Array.isArray(dashboard.body.data.transacoes)).toBe(true);
-      expect(dashboard.body.data.transacoes[0].metodo_pagamento).toBeTruthy();
 
       const orders = await request(server())
         .get('/suki-doces/admin/pedidos')

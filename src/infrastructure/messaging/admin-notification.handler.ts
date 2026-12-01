@@ -8,6 +8,7 @@ import {
   OrderCreatedEvent,
   OrderPaidEvent,
   OrderStatusUpdatedEvent,
+  ProductOutOfStockEvent,
   UserRegisteredEvent,
 } from '@domain/events';
 
@@ -63,6 +64,15 @@ export class AdminNotificationHandler {
       title: 'Order Cancelled',
       message: `Order #${event.orderId} was cancelled by the customer.`,
       type: NotificationType.CANCELLATION,
+    });
+  }
+
+  @OnEvent(DomainEventNames.PRODUCT_OUT_OF_STOCK)
+  onProductOutOfStock(event: ProductOutOfStockEvent) {
+    return this.notifyAdmin.execute({
+      title: 'Estoque esgotado',
+      message: `O produto "${event.productName}" ficou sem estoque.`,
+      type: NotificationType.STOCK,
     });
   }
 }

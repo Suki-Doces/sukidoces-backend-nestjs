@@ -613,10 +613,15 @@ describe('Suki Doces API (integration)', () => {
 
     it('saves admin notifications under the admin foreign key', async () => {
       const notifications = await request(server())
-        .get('/suki-doces/admin/notificacoes')
+        .get('/suki-doces/admin/notificacoes?limit=100')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(notifications.status).toBe(200);
       expect(notifications.body.data.notifications.length).toBeGreaterThan(0);
+      const notificationTypes = notifications.body.data.notifications.map(
+        (notification: { tipo: string }) => notification.tipo,
+      );
+      expect(notificationTypes).toContain('usuario');
+      expect(notificationTypes).toContain('venda');
 
       const stored = await app
         .get(DataSource)
@@ -798,6 +803,88 @@ describe('Suki Doces API (integration)', () => {
         .set('Authorization', `Bearer ${adminToken}`);
       expect(res.status).toBe(200);
       expect(res.body.data.pagination.limit).toBe(100);
+    });
+
+    it('notifies the admin when a purchase exhausts a product', async () => {
+      const productName = 'E2E Last Stock Cake';
+      const product = await request(server())
+        .post('/suki-doces/produtos')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .field('nome', productName)
+        .field('preco', '10')
+        .field('quantidade', '1');
+      expect(product.status).toBe(201);
+
+      const productId = product.body.data.produto.id_produto;
+      const order = await request(server())
+        .post('/suki-doces/pedidos')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .set('Idempotency-Key', 'checkout-exhaust-stock')
+        .send({
+          produtos: [{ id_produto: productId, quantidade: 1 }],
+          metodo_pagamento: 'pix',
+          endereco_entrega: { estado: 'SP', cidade: 'Santo André' },
+        });
+      expect(order.status).toBe(201);
+
+      const repository = app.get(DataSource).getRepository(NotificationSchema);
+      let notification = null;
+      for (let attempt = 0; attempt < 20 && !notification; attempt++) {
+        const stockNotifications = await repository.findBy({ type: 'estoque' });
+        notification = stockNotifications.find((item) => item.message.includes(productName)) ?? null;
+        if (!notification) await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+
+      expect(notification).toMatchObject({
+        title: 'Estoque esgotado',
+        type: 'estoque',
+        message: expect.stringContaining(productName),
+      });
+
+      const listed = await request(server())
+        .get('/suki-doces/admin/notificacoes?limit=100')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(listed.body.data.notifications).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            titulo: 'Estoque esgotado',
+            tipo: 'estoque',
+            mensagem: expect.stringContaining(productName),
+          }),
+        ]),
+      );
+    });
+
+    it('notifies the admin when stock is manually changed to zero', async () => {
+      const productName = 'E2E Manually Exhausted Cake';
+      const product = await request(server())
+        .post('/suki-doces/produtos')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .field('nome', productName)
+        .field('preco', '10')
+        .field('quantidade', '3');
+      expect(product.status).toBe(201);
+
+      const productId = product.body.data.produto.id_produto;
+      const updated = await request(server())
+        .put(`/suki-doces/produtos/${productId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ quantidade: 0 });
+      expect(updated.status).toBe(200);
+
+      const repository = app.get(DataSource).getRepository(NotificationSchema);
+      let notification = null;
+      for (let attempt = 0; attempt < 20 && !notification; attempt++) {
+        const stockNotifications = await repository.findBy({ type: 'estoque' });
+        notification = stockNotifications.find((item) => item.message.includes(productName)) ?? null;
+        if (!notification) await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+
+      expect(notification).toMatchObject({
+        title: 'Estoque esgotado',
+        type: 'estoque',
+        message: expect.stringContaining(productName),
+      });
     });
   });
 });

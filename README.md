@@ -18,7 +18,7 @@ npm run seed                # optional: sample admin, categories and products
 npm run start:dev
 ```
 
-The initial migration creates the schema on an empty MySQL database. For the existing Express/Prisma database, first make a verified backup, then run `npm run migration:adopt:legacy` followed by `npm run migration:run`. The adoption command only records the existing initial schema after checking its core tables; the following additive migration adds NestJS fields, marks existing accounts as verified (the Express version had no email-verification flow), copies existing address rows into the profile JSON field, and creates missing NestJS support tables. Do not run `migration:run` against a populated Express database before adopting it.
+The API runs pending TypeORM migrations automatically on startup. The initial migration creates the schema on an empty MySQL database. For the existing Express/Prisma database, first make a verified backup, then run `npm run migration:adopt:legacy` followed by `npm run migration:run`. The adoption command only records the existing initial schema after checking its core tables; the following additive migration adds NestJS fields, marks existing accounts as verified (the Express version had no email-verification flow), copies existing address rows into the profile JSON field, and creates missing NestJS support tables. Do not run `migration:run` against a populated Express database before adopting it.
 
 - API: `http://localhost:3000/suki-doces/...`
 - Swagger UI: `http://localhost:3000/docs`

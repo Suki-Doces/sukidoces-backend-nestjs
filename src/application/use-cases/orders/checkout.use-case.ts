@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Order } from '@domain/entities';
 import { parseOrderOrigin } from '@domain/enums';
-import { OrderCreatedEvent } from '@domain/events';
+import { OrderCreatedEvent, ProductOutOfStockEvent } from '@domain/events';
 import {
   CouponRepository,
   NewOrderItem,
@@ -130,18 +130,30 @@ export class CheckoutUseCase {
     // 3) Atomic persistence: order + items + stock decrement in one transaction.
     //    The decrement is `quantity = quantity - N`, so concurrent checkouts cannot overwrite each other.
     try {
-      const created = await this.unitOfWork.run(
+      const result = await this.unitOfWork.run(
         async ({ orders, products: transactionalProducts }) => {
           const saved = await orders.createWithItems(order, orderItems);
+          const outOfStockProducts = new Map<number, string>();
+
           for (const item of orderItems) {
             await transactionalProducts.decreaseStock(item.productId, item.quantity);
+            const product = await transactionalProducts.findById(item.productId);
+            if (product?.quantity === 0) {
+              outOfStockProducts.set(product.id, product.name);
+            }
           }
-          return saved;
+
+          return { order: saved, outOfStockProducts };
         },
       );
 
-      this.events.publish(new OrderCreatedEvent(created.id, totalAmount, created.origin ?? null));
-      return created;
+      this.events.publish(
+        new OrderCreatedEvent(result.order.id, totalAmount, result.order.origin ?? null),
+      );
+      for (const [productId, productName] of result.outOfStockProducts) {
+        this.events.publish(new ProductOutOfStockEvent(productId, productName));
+      }
+      return result.order;
     } catch (error) {
       const driverError =
         error instanceof Error && 'driverError' in error

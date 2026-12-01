@@ -13,6 +13,8 @@ import { allSchemas } from '@infrastructure/persistence/schemas';
         type: 'mysql',
         url: config.get<string>('DATABASE_URL'),
         entities: allSchemas,
+        migrations: [__dirname + '/migrations/*{.js,.ts}'],
+        migrationsRun: true,
         synchronize: false,
         maxQueryExecutionTime: 200,
         logger: 'advanced-console',

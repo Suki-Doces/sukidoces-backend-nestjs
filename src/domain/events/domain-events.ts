@@ -6,6 +6,7 @@ export const DomainEventNames = {
   ORDER_STATUS_UPDATED: 'admin-notification.pedido-status-atualizado',
   ORDER_CANCELLED: 'admin-notification.pedido-cancelado',
   CONTACT_CREATED: 'admin-notification.contato-recebido',
+  PRODUCT_OUT_OF_STOCK: 'admin-notification.produto-sem-estoque',
 } as const;
 
 export type DomainEventName = (typeof DomainEventNames)[keyof typeof DomainEventNames];
@@ -52,5 +53,13 @@ export class ContactMessageCreatedEvent implements DomainEvent {
     public readonly contactId: number,
     public readonly senderName: string,
     public readonly subject: string,
+  ) {}
+}
+
+export class ProductOutOfStockEvent implements DomainEvent {
+  readonly name = DomainEventNames.PRODUCT_OUT_OF_STOCK;
+  constructor(
+    public readonly productId: number,
+    public readonly productName: string,
   ) {}
 }

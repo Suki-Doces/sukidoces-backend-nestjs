@@ -37,4 +37,9 @@ export class WebhookDispatchHandler {
   onContactCreated(event: DomainEvent) {
     return this.dispatchWebhooks.execute(event);
   }
+
+  @OnEvent(DomainEventNames.PRODUCT_OUT_OF_STOCK)
+  onProductOutOfStock(event: DomainEvent) {
+    return this.dispatchWebhooks.execute(event);
+  }
 }

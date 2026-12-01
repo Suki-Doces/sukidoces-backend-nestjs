@@ -6,6 +6,7 @@ import {
   OrderCreatedEvent,
   OrderPaidEvent,
   OrderStatusUpdatedEvent,
+  ProductOutOfStockEvent,
   UserRegisteredEvent,
 } from '@domain/events';
 import { WebhookDelivery } from '@application/ports';
@@ -46,6 +47,13 @@ function toEventPayload(event: DomainEvent): Record<string, unknown> {
         contatoId: contactEvent.contactId,
         nome: contactEvent.senderName,
         assunto: contactEvent.subject,
+      };
+    }
+    case DomainEventNames.PRODUCT_OUT_OF_STOCK: {
+      const stockEvent = event as ProductOutOfStockEvent;
+      return {
+        produtoId: stockEvent.productId,
+        nomeProduto: stockEvent.productName,
       };
     }
     default:

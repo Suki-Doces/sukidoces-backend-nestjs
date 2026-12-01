@@ -8,7 +8,7 @@ export class TypeOrmNotificationRepository implements NotificationRepository {
   findByOwner(owner: NotificationOwner, params: { take: number; skip: number }) {
     return this.repo.find({
       where: this.whereForOwner(owner),
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC', id: 'DESC' },
       take: params.take,
       skip: params.skip,
     });

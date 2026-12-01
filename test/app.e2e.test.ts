@@ -711,6 +711,29 @@ describe('Suki Doces API (integration)', () => {
       const created = await request(server()).post('/suki-doces/contatos').send(message);
       expect(created.status).toBe(201);
 
+      const contactNotification = await app
+        .get(DataSource)
+        .getRepository(NotificationSchema)
+        .findOneBy({ type: 'contato' });
+      expect(contactNotification).toMatchObject({
+        adminId: 1,
+        title: 'Nova mensagem de contato',
+        message: expect.stringContaining('Question'),
+      });
+
+      const listedNotifications = await request(server())
+        .get('/suki-doces/admin/notificacoes?limit=100')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(listedNotifications.body.data.notifications).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id_notificacao: contactNotification?.id,
+            titulo: 'Nova mensagem de contato',
+            tipo: 'contato',
+          }),
+        ]),
+      );
+
       expect((await request(server()).get('/suki-doces/contatos/me')).status).toBe(401);
 
       const mine = await request(server())

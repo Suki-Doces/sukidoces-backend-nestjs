@@ -6,7 +6,13 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { applyCors, applyHttpConventions } from '../src/app.setup';
-import { CacheStore, HEALTH_PROBES, HealthProbe, ImageStorage } from '@application/ports';
+import {
+  CacheStore,
+  EventPublisher,
+  HEALTH_PROBES,
+  HealthProbe,
+  ImageStorage,
+} from '@application/ports';
 import { CheckHealthUseCase } from '@application/use-cases/health';
 import { AdminSchema, NotificationSchema, UserSchema } from '@infrastructure/persistence/schemas';
 import { DatabaseModule } from '@infrastructure/persistence';
@@ -708,7 +714,11 @@ describe('Suki Doces API (integration)', () => {
         mensagem: 'Do you deliver on Sundays?',
       };
 
+      const publishSpy = jest
+        .spyOn(app.get(EventPublisher), 'publish')
+        .mockImplementation(() => undefined);
       const created = await request(server()).post('/suki-doces/contatos').send(message);
+      publishSpy.mockRestore();
       expect(created.status).toBe(201);
 
       const contactNotification = await app

@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { UserRole } from '@domain/enums';
+import { NotificationType, UserRole } from '@domain/enums';
 import { ContactMessageCreatedEvent } from '@domain/events';
 import { ContactMessageRepository } from '@domain/repositories';
 import { InternalError } from '@application/errors';
 import { EventPublisher } from '@application/ports';
+import { NotifyAdminUseCase } from '@application/use-cases/notifications';
 
 export interface Requester {
   id: number;
@@ -25,6 +26,7 @@ export class CreateContactMessageUseCase {
   constructor(
     private readonly messages: ContactMessageRepository,
     private readonly events: EventPublisher,
+    private readonly notifyAdmin: NotifyAdminUseCase,
   ) {}
 
   async execute(input: CreateContactMessageInput): Promise<{ id: number }> {
@@ -39,6 +41,12 @@ export class CreateContactMessageUseCase {
       this.events.publish(
         new ContactMessageCreatedEvent(created.id, created.name, created.subject),
       );
+
+      await this.notifyAdmin.execute({
+        title: 'Nova mensagem de contato',
+        message: `${created.name} enviou uma mensagem: "${created.subject}".`,
+        type: NotificationType.CONTACT,
+      });
 
       return { id: created.id };
     } catch {

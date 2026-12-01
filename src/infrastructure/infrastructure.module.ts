@@ -92,6 +92,7 @@ import {
     WebhookClient,
     Metrics,
     HEALTH_PROBES,
+    NotifyAdminUseCase,
   ],
 })
 export class InfrastructureModule {}

@@ -3,7 +3,6 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { NotifyAdminUseCase } from '@application/use-cases/notifications';
 import { NotificationType, OrderOrigin } from '@domain/enums';
 import {
-  ContactMessageCreatedEvent,
   DomainEventNames,
   OrderCancelledEvent,
   OrderCreatedEvent,
@@ -64,15 +63,6 @@ export class AdminNotificationHandler {
       title: 'Order Cancelled',
       message: `Order #${event.orderId} was cancelled by the customer.`,
       type: NotificationType.CANCELLATION,
-    });
-  }
-
-  @OnEvent(DomainEventNames.CONTACT_CREATED)
-  onContactCreated(event: ContactMessageCreatedEvent) {
-    return this.notifyAdmin.execute({
-      title: 'Nova mensagem de contato',
-      message: `${event.senderName} enviou uma mensagem: "${event.subject}".`,
-      type: NotificationType.CONTACT,
     });
   }
 }

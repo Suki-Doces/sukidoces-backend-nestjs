@@ -34,6 +34,6 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     request.user = claims;
-    return true;
+    return true; 
   }
 }

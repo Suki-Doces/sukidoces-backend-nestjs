@@ -52,7 +52,7 @@ describe('Suki Doces API (integration)', () => {
 
   afterAll(async () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
-    
+
     // 👇 DESTRÓI A CONEXÃO DO BANCO E FECHA O APP
     const dataSource = app.get(DataSource);
     if (dataSource.isInitialized) {
@@ -66,12 +66,10 @@ describe('Suki Doces API (integration)', () => {
       const res = await request(server()).get('/health');
       expect(res.body.checks.database.status).toBe('up');
       expect(['up', 'down']).toContain(res.body.checks.memory.status);
-      
       const checks = res.body.checks as Record<string, { status: string }>;
       const healthy = Object.values(checks).every(
         (check) => check.status === 'up',
       );
-      
       expect(res.status).toBe(healthy ? 200 : 503);
       expect(res.body.status).toBe(healthy ? 'ok' : 'error');
       expect(typeof res.body.uptimeSeconds).toBe('number');
@@ -81,12 +79,10 @@ describe('Suki Doces API (integration)', () => {
     it('GET /health/ready reflects probe status and /health/live answers 200 without the API prefix', async () => {
       const ready = await request(server()).get('/health/ready');
       expect(ready.body.checks.database.status).toBe('up');
-      
       const readyChecks = ready.body.checks as Record<string, { status: string }>;
       const healthy = Object.values(readyChecks).every(
         (check) => check.status === 'up',
       );
-      
       expect(ready.status).toBe(healthy ? 200 : 503);
       const live = await request(server()).get('/health/live');
       expect(live.status).toBe(200);
@@ -641,6 +637,41 @@ describe('Suki Doces API (integration)', () => {
         .findOne({ where: { adminId: 1 } });
       expect(stored).not.toBeNull();
       expect(stored?.userId).toBeNull();
+    });
+
+    it('keeps legacy admin notifications visible and manageable before backfill runs', async () => {
+      const repository = app.get(DataSource).getRepository(NotificationSchema);
+      const legacyNotification = await repository.save(
+        repository.create({
+          userId: null,
+          adminId: null,
+          title: 'Legacy notification',
+          message: 'A notification created before admin ownership was added.',
+          type: 'pedido',
+          isRead: false,
+        }),
+      );
+
+      const listed = await request(server())
+        .get('/suki-doces/admin/notificacoes?limit=100')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(listed.body.data.notifications).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id_notificacao: legacyNotification.id }),
+        ]),
+      );
+
+      await request(server())
+        .put(`/suki-doces/admin/notificacoes/${legacyNotification.id}/read`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect((await repository.findOneBy({ id: legacyNotification.id }))?.isRead).toBe(true);
+
+      await request(server())
+        .delete(`/suki-doces/admin/notificacoes/${legacyNotification.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(await repository.findOneBy({ id: legacyNotification.id })).toBeNull();
     });
 
     it('admin panel: dashboard, orders and customers use the public contract shape', async () => {

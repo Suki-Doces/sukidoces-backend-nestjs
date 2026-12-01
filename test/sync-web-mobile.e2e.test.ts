@@ -295,6 +295,7 @@ describe('Web <-> mobile sync (integration)', () => {
       expect(res.body.data.transacoes[0]).toMatchObject({
         id_pedido: mobileOrderId,
         cliente_nome: customer.nome,
+        metodo_pagamento: 'pix',
         origem: 'mobile',
       });
     });

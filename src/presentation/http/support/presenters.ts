@@ -176,6 +176,7 @@ export const presentDashboard = (dashboard: DashboardView) => ({
     id_pedido: transaction.orderId,
     cliente_nome: transaction.customerName,
     data_pedido: transaction.createdAt,
+    metodo_pagamento: transaction.paymentMethod,
     status: transaction.status,
     valor_total: transaction.totalAmount,
     origem: transaction.origin,

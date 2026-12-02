@@ -4,6 +4,7 @@ import {
   LogoutUseCase,
   RefreshTokenUseCase,
   RegisterUserUseCase,
+  ResetPasswordUseCase,
   VerifyEmailUseCase,
 } from '@application/use-cases/auth';
 
@@ -25,6 +26,7 @@ import { UserController } from '@presentation/http/controllers';
     LogoutUseCase,
     RefreshTokenUseCase,
     VerifyEmailUseCase,
+    ResetPasswordUseCase,
     GetUserProfileUseCase,
     UpdateUserProfileUseCase,
     ChangePasswordUseCase,

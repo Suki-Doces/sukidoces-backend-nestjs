@@ -55,3 +55,15 @@ export class RefreshTokenDto {
 }
 
 export class LogoutDto extends RefreshTokenDto {}
+
+export class ResetPasswordDto {
+  @ApiProperty({ example: 'maria@example.com' })
+  @Transform(normalizeEmail)
+  @IsEmail({}, { message: 'email must be valid' })
+  email: string;
+
+  @ApiProperty({ name: 'novaSenha', minLength: 6, writeOnly: true })
+  @IsString({ message: 'new password is required' })
+  @MinLength(6, { message: 'password must be at least 6 characters long' })
+  novaSenha: string;
+}

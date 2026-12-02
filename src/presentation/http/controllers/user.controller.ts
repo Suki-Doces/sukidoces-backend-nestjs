@@ -21,6 +21,7 @@ import {
   LogoutUseCase,
   RefreshTokenUseCase,
   RegisterUserUseCase,
+  ResetPasswordUseCase,
   VerifyEmailUseCase,
 } from '@application/use-cases/auth';
 
@@ -40,6 +41,7 @@ import {
   LogoutDto,
   RefreshTokenDto,
   RegisterDto,
+  ResetPasswordDto,
   ChangePasswordDto,
   UpdateProfileDto,
 } from '@presentation/http/dto';
@@ -62,6 +64,7 @@ export class UserController {
     private readonly refreshToken: RefreshTokenUseCase,
     private readonly logoutUseCase: LogoutUseCase,
     private readonly verifyEmail: VerifyEmailUseCase,
+    private readonly resetPassword: ResetPasswordUseCase,
     private readonly getProfile: GetUserProfileUseCase,
     private readonly updateProfile: UpdateUserProfileUseCase,
     private readonly changePassword: ChangePasswordUseCase,
@@ -100,6 +103,15 @@ export class UserController {
       'Token refreshed successfully',
       await this.refreshToken.execute(dto.refreshToken),
     );
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('redefinir-senha')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Sets a new password for an existing customer account' })
+  async redefinePassword(@Body() dto: ResetPasswordDto) {
+    await this.resetPassword.execute(dto);
+    return successResponse('Password reset successfully');
   }
 
   @Get('verificar-email')

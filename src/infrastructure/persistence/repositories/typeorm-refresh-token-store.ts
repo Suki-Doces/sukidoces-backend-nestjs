@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { LessThanOrEqual, MoreThan, Repository } from 'typeorm';
+import { IsNull, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { RefreshTokenStore } from '@application/ports';
 import { RefreshSession } from '@domain/entities';
 
@@ -31,6 +31,10 @@ export class TypeOrmRefreshTokenStore extends RefreshTokenStore {
       expiresAt: MoreThan(new Date()),
     });
     return !!result.affected;
+  }
+
+  async revokeAllForUser(userId: number, role: string | null): Promise<void> {
+    await this.sessions.delete({ userId, role: role === null ? IsNull() : role });
   }
 
   private hash(token: string): string {
